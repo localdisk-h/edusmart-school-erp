@@ -1,0 +1,40 @@
+name: edusmart-school-erp
+
+services:
+  database:
+    image: postgres:18.4-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edusmart}
+      POSTGRES_USER: ${POSTGRES_USER:-edusmart}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edusmart_dev_password}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-edusmart}:${POSTGRES_PASSWORD:-edusmart_dev_password}@database:5432/${POSTGRES_DB:-edusmart}?schema=public
+      APP_SECRET: ${APP_SECRET:-development-only-secret-change-before-production}
+      NOTIFICATION_DRIVER: mock
+      EMAIL_FROM: noreply@edusmart.local
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+
+volumes:
+  postgres_data:
